@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import timeline1 from '../assets/OurStoryPNGs/TimeLine1.png'
 import timeline2 from '../assets/OurStoryPNGs/TimeLine2.png'
 import timeline3 from '../assets/OurStoryPNGs/TimeLine3.png'
@@ -66,10 +66,36 @@ const TIMELINE_STEPS = [
 
 function OurStory() {
   const [hoveredIdx, setHoveredIdx] = useState(null)
+  const containerRef = useRef(null)
+  const [isStoryVisible, setIsStoryVisible] = useState(false)
+
+  useEffect(() => {
+    if (!containerRef.current) return
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsStoryVisible(true)
+        } else {
+          setIsStoryVisible(false)
+        }
+      },
+      {
+        threshold: 0.1,
+      }
+    )
+
+    observer.observe(containerRef.current)
+
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
 
   return (
     <section 
       id="story" 
+      ref={containerRef}
       className="text-[#333333] pt-20 pb-10 md:pt-24 md:pb-12 font-sans relative z-10 overflow-hidden select-none"
       style={{
         background: 'radial-gradient(circle at 50% 0%, #FAF8F5 0%, #FAF6EE 100%)'
@@ -80,20 +106,25 @@ function OurStory() {
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#C5A86A]/3 blur-[120px] rounded-full pointer-events-none" />
 
       {/* Huge Background Watermark */}
-      <div className="absolute top-6 left-1/2 -translate-x-1/2 select-none pointer-events-none opacity-[0.08] text-center w-full z-0 overflow-hidden">
-        <span className="font-bebas text-[18vw] md:text-[24vw] leading-none tracking-[0.12em] 
-        text-[#1900f6] font-bold block">
+      <div 
+        className={`absolute top-6 left-1/2 select-none pointer-events-none text-center w-full z-0 overflow-hidden transition-all duration-[1200ms] ease-out ${
+          isStoryVisible 
+            ? 'opacity-[0.70] -translate-x-1/2' 
+            : 'opacity-0 -translate-x-[150%]'
+        }`}
+      >
+        <span className="font-bebas text-[18vw] md:text-[24vw] leading-none tracking-[0.12em] bg-gradient-to-b from-black to-transparent bg-clip-text text-transparent font-bold block">
           JOURNEY
         </span>
       </div>
 
       {/* ── Section Header ── */}
-      <div className="max-w-[1400px] mx-auto px-6 md:px-12 text-center mb-8 md:mb-10 relative z-10 flex flex-col items-center">
+      <div className="max-w-[1400px] mx-auto px-6 md:px-12 text-center mb-8 md:mb-10 relative z-10 flex flex-col items-center pt-28 md:pt-44 lg:pt-56">
         <span className="block text-[12px] font-bold tracking-[0.3em] text-[#C5A86A] uppercase mb-4.5 text-center">
           Our Journey
         </span>
         <h2 className="font-serif-ref text-5xl md:text-6xl lg:text-[72px] text-[#2C2A29] leading-[1.15] max-w-5xl mx-auto mb-6.5 tracking-tight font-medium text-center">
-          Building More Than Structures,<br />We Build <span className="text-[#C5A86A] italic font-medium">Legacies.</span>
+          <span className="text-black font-semibold">Building More Than Structures,</span><br /><span className="text-black font-semibold">We Build</span> <span className="text-[#C5A86A] italic font-medium">Legacies.</span>
         </h2>
         <p className="font-sans text-[#5A5855] text-base md:text-lg lg:text-[20px] max-w-4xl mx-auto leading-[1.75] font-normal text-center">
           Every milestone in our journey reflects our commitment to quality,<br className="hidden md:inline" />
@@ -101,120 +132,92 @@ function OurStory() {
         </p>
       </div>
 
-      {/* ── Timeline Grid ── */}
-      <div className="max-w-[1400px] mx-auto px-6 md:px-12 grid grid-cols-1 md:grid-cols-5 gap-12 md:gap-0 relative z-10">
-        {TIMELINE_STEPS.map(({ year, label, description, image, icon }, idx) => {
-          const isHovered = hoveredIdx === idx
-          return (
-            <div
-              key={year}
-              className="flex flex-col items-center text-center px-4 relative group"
-              onMouseEnter={() => setHoveredIdx(idx)}
-              onMouseLeave={() => setHoveredIdx(null)}
-            >
-              {/* Faded vertical separator lines on desktop */}
-              {idx < 4 && (
-                <div className="hidden md:block absolute right-0 top-12 bottom-12 w-px bg-gradient-to-b from-transparent via-[#C5A86A]/20 to-transparent" />
-              )}
-
-            {/* Year */}
-            <span className={`block font-serif-ref text-4xl md:text-5xl font-bold mb-2 transition-all duration-500
-              ${isHovered ? 'text-[#C5A86A] scale-105' : 'text-[#C5A86A]/90'}`}
-            >
-              {year}
-            </span>
-
-              {/* Label */}
-              <h3 className="font-sans text-[15px] md:text-[16px] font-bold text-[#2C2A29] mb-2 tracking-normal transition-colors duration-500">
-                {label}
-              </h3>
-
-              {/* Description */}
-              <p 
-                className="font-sans text-[#555555] text-[13px] md:text-[13.5px] leading-relaxed max-w-[220px] min-h-[56px] font-normal"
-                style={{ marginBottom: '32px' }}
-              >
-                {description}
-              </p>
-
-              {/* Premium Image Card */}
-              <div 
-                className={`relative w-full max-w-[220px] aspect-[4/5] rounded-xl overflow-hidden border transition-all duration-700 ease-out cursor-pointer
-                  ${isHovered 
-                    ? 'shadow-[0_20px_40px_rgba(197,168,106,0.15)] border-[#C5A86A]/50 scale-[1.04]' 
-                    : 'shadow-[0_12px_30px_rgba(0,0,0,0.06)] border-[#C5A86A]/10'}`}
-              >
-                {/* Gold border hover overlay */}
-                <div className={`absolute inset-0 border transition-colors duration-500 z-10 rounded-xl
-                  ${isHovered ? 'border-[#C5A86A]/40' : 'border-transparent'}`} />
-                
-                {/* Soft dark vignette */}
-                <div className={`absolute inset-0 bg-gradient-to-t from-black/15 to-transparent transition-opacity duration-500 z-10
-                  ${isHovered ? 'opacity-20' : 'opacity-60'}`} />
-                
-                <img
-                  src={image}
-                  alt={`${label} - ${year}`}
-                  className={`w-full h-full object-cover transition-transform duration-750 ease-out
-                    ${isHovered ? 'scale-105' : ''}`}
-                />
-              </div>
-            </div>
-          )
-        })}
-      </div>
-
-      {/* ── Bottom Timeline Arrow Indicator (Desktop Only) ── */}
-      <div className="relative w-full max-w-[1400px] mx-auto px-6 md:px-12 mt-12 hidden md:block">
+      {/* ── Timeline Grid with Integrated Top Progress Line ── */}
+      <div className="max-w-[1400px] mx-auto px-6 md:px-12 relative z-10">
         
-        {/* Alignment flex container for lines and nodes */}
-        <div className="relative flex justify-between px-[10%]">
-          
-          {/* Default Grey Background Line */}
-          <div className="absolute top-1/2 left-[10%] right-[10%] h-[1.5px] bg-[#C5A86A]/15 -translate-y-1/2" />
-          
-          {/* Active Glowing Gold Progress Line */}
-          <div 
-            className="absolute top-1/2 left-[10%] h-[1.5px] bg-[#C5A86A] -translate-y-1/2 transition-all duration-750 ease-out" 
-            style={{ 
-              width: hoveredIdx !== null ? `${hoveredIdx * 20}%` : '0%',
-              boxShadow: hoveredIdx !== null ? '0 0 8px rgba(197,168,106,0.3)' : 'none',
-            }}
-          />
+        {/* Horizontal Timeline Line across the grid (Desktop only) */}
+        <div className="hidden md:block absolute top-[56px] left-[10%] right-[10%] h-[1.5px] bg-[#C5A86A]/20 z-0" />
+        
+        {/* Active Glowing Gold Progress Line */}
+        <div 
+          className="hidden md:block absolute top-[56px] left-[10%] h-[1.5px] bg-[#C5A86A] z-0 transition-all duration-750 ease-out" 
+          style={{ 
+            width: hoveredIdx !== null ? `${hoveredIdx * 20}%` : '0%',
+            boxShadow: hoveredIdx !== null ? '0 0 8px rgba(197,168,106,0.3)' : 'none',
+          }}
+        />
 
-          {/* Nodes */}
-          {TIMELINE_STEPS.map((step, i) => {
-            const isReached = hoveredIdx !== null && i <= hoveredIdx
-            const isTarget = hoveredIdx !== null && i === hoveredIdx
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-stretch pt-2">
+          {TIMELINE_STEPS.map(({ year, label, description, image }, idx) => {
+            const isHovered = hoveredIdx === idx
             return (
-              <div 
-                key={step.year} 
-                className="relative flex items-center justify-center z-10 cursor-pointer"
-                onMouseEnter={() => setHoveredIdx(i)}
+              <div
+                key={year}
+                className="relative flex flex-col pt-[102px] group"
+                onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx(null)}
               >
-                {/* Pulsing glow ring on active target */}
-                <div 
-                  className={`absolute w-8 h-8 rounded-full bg-[#C5A86A]/20 transition-all duration-500 ease-out
-                    ${isTarget ? 'scale-125 opacity-100' : 'scale-0 opacity-0 pointer-events-none'}`} 
-                />
-                
-                {/* Node Circle */}
-                <div 
-                  className={`w-3.5 h-3.5 rounded-full border transition-all duration-500 flex items-center justify-center shadow-sm
-                    ${isReached 
-                      ? 'border-[#C5A86A] bg-[#C5A86A]' 
-                      : 'border-[#C5A86A]/40 bg-[#FAF9F5]'}`}
+                {/* Year label outside the card (above the timeline line) */}
+                <span className={`block font-serif-ref text-2xl md:text-3xl font-bold tracking-tight transition-all duration-500 absolute top-[2px] left-1/2 -translate-x-1/2 z-20 ${
+                  isHovered ? 'text-[#C5A86A] scale-105' : 'text-[#C5A86A]/80'
+                }`}>
+                  {year}
+                </span>
+
+                {/* Node at the top of the card (Desktop only) */}
+                <div className="hidden md:flex absolute top-[49px] left-1/2 -translate-x-1/2 z-20 pointer-events-none items-center justify-center">
+                  <div className={`absolute w-8 h-8 rounded-full bg-[#C5A86A]/20 transition-all duration-500 ease-out ${
+                    isHovered ? 'scale-125 opacity-100' : 'scale-0 opacity-0'
+                  }`} />
+                  <div className={`w-3.5 h-3.5 rounded-full border transition-all duration-500 flex items-center justify-center shadow-sm ${
+                    isHovered || (hoveredIdx !== null && idx <= hoveredIdx)
+                      ? 'border-[#C5A86A] bg-[#C5A86A]'
+                      : 'border-[#C5A86A]/40 bg-[#FAF9F5]'
+                  }`}>
+                    <div className={`w-1.5 h-1.5 rounded-full transition-all duration-500 ${
+                      isHovered || (hoveredIdx !== null && idx <= hoveredIdx) ? 'bg-white' : 'bg-transparent'
+                    }`} />
+                  </div>
+                </div>
+
+                {/* Unified Card Container */}
+                <div
+                  className={`relative bg-white rounded-[24px] border transition-all duration-500 flex flex-col justify-between overflow-hidden cursor-pointer h-full pt-8
+                    ${isHovered 
+                      ? 'shadow-[0_20px_40px_rgba(0,0,0,0.08)] border-[#C5A86A]/40 scale-[1.02]' 
+                      : 'shadow-[0_8px_30px_rgba(0,0,0,0.03)] border-slate-200/60'}`}
                 >
-                  <div 
-                    className={`w-1 h-1 rounded-full transition-all duration-500
-                      ${isReached ? 'bg-white' : 'bg-transparent'}`} 
-                  />
+                  {/* Text Details */}
+                  <div className="px-5 text-center flex flex-col items-center flex-grow">
+                    <h3 className="font-serif-ref text-lg md:text-xl font-bold text-[#2C2A29] mb-1 leading-tight">
+                      {label}
+                    </h3>
+                    <div className="w-8 h-[1.5px] bg-[#C5A86A] my-2.5 opacity-80" />
+                    <p className="font-sans text-[#555555] text-[13px] md:text-[13.5px] leading-relaxed mb-6 font-normal">
+                      {description}
+                    </p>
+                  </div>
+
+                  {/* Bottom Image */}
+                  <div className="relative w-full aspect-[5/4] overflow-hidden mt-auto">
+                    {/* Cloud transition effect (white-to-transparent) */}
+                    <div className="absolute top-0 left-0 right-0 h-14 bg-gradient-to-b from-white via-white/70 to-transparent z-10 pointer-events-none" />
+                    
+                    <div className={`absolute inset-0 bg-gradient-to-t from-black/15 to-transparent transition-opacity duration-500 z-10 ${
+                      isHovered ? 'opacity-30' : 'opacity-10'
+                    }`} />
+                    <img
+                      src={image}
+                      alt={`${label} - ${year}`}
+                      className={`w-full h-full object-cover transition-transform duration-700 ease-out ${
+                        isHovered ? 'scale-105' : ''
+                      }`}
+                    />
+                  </div>
                 </div>
               </div>
             )
           })}
-
         </div>
       </div>
     </section>

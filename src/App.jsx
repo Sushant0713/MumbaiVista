@@ -2,6 +2,7 @@ import './App.css'
 import Hero from './components/Hero'
 import OurStory from './components/OurStory'
 import Properties from './components/Properties'
+import Contact from './components/Contact'
 
 function App() {
   return (
@@ -9,6 +10,7 @@ function App() {
       <Hero />
       <OurStory />
       <Properties />
+      <Contact />
     </div>
   )
 }
