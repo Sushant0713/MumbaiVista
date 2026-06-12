@@ -70,7 +70,7 @@ function OurStory() {
   return (
     <section 
       id="story" 
-      className="text-[#333333] pt-20 pb-24 md:pt-24 md:pb-32 font-sans relative z-10 overflow-hidden select-none"
+      className="text-[#333333] pt-20 pb-10 md:pt-24 md:pb-12 font-sans relative z-10 overflow-hidden select-none"
       style={{
         background: 'radial-gradient(circle at 50% 0%, #FAF8F5 0%, #FAF6EE 100%)'
       }}
@@ -81,7 +81,8 @@ function OurStory() {
 
       {/* Huge Background Watermark */}
       <div className="absolute top-6 left-1/2 -translate-x-1/2 select-none pointer-events-none opacity-[0.08] text-center w-full z-0 overflow-hidden">
-        <span className="font-bebas text-[18vw] md:text-[24vw] leading-none tracking-[0.12em] text-[#1900f6] font-bold block">
+        <span className="font-bebas text-[18vw] md:text-[24vw] leading-none tracking-[0.12em] 
+        text-[#1900f6] font-bold block">
           JOURNEY
         </span>
       </div>
@@ -164,7 +165,7 @@ function OurStory() {
       </div>
 
       {/* ── Bottom Timeline Arrow Indicator (Desktop Only) ── */}
-      <div className="relative w-full max-w-[1400px] mx-auto px-6 md:px-12 mt-20 hidden md:block">
+      <div className="relative w-full max-w-[1400px] mx-auto px-6 md:px-12 mt-12 hidden md:block">
         
         {/* Alignment flex container for lines and nodes */}
         <div className="relative flex justify-between px-[10%]">
