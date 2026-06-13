@@ -35,7 +35,11 @@ export default function Lanyard({
   backImage = null,
   imageFit = 'cover',
   lanyardImage = null,
-  lanyardWidth = 1
+  lanyardWidth = 1,
+  isMobileView = false,
+  dragOffset = { x: 0, y: 0 },
+  containerSize = { width: 0, height: 0 },
+  cardSize = { width: 0, height: 0 }
 }) {
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
 
@@ -62,6 +66,10 @@ export default function Lanyard({
             imageFit={imageFit}
             lanyardImage={lanyardImage}
             lanyardWidth={lanyardWidth}
+            isMobileView={isMobileView}
+            dragOffset={dragOffset}
+            containerSize={containerSize}
+            cardSize={cardSize}
           />
         </Physics>
         <Environment blur={0.75}>
@@ -107,7 +115,11 @@ function Band({
   backImage = null,
   imageFit = 'cover',
   lanyardImage = null,
-  lanyardWidth = 1
+  lanyardWidth = 1,
+  isMobileView = false,
+  dragOffset = { x: 0, y: 0 },
+  containerSize = { width: 0, height: 0 },
+  cardSize = { width: 0, height: 0 }
 }) {
   const band = useRef(),
     fixed = useRef(),
@@ -115,6 +127,18 @@ function Band({
     j2 = useRef(),
     j3 = useRef(),
     card = useRef();
+  
+  const formBand = useRef();
+  const formP0 = useRef(null);
+  const formP1 = useRef(null);
+  const formP2 = useRef(null);
+  const formP3 = useRef(null);
+
+  const [formCurve] = useState(
+    () =>
+      new THREE.CatmullRomCurve3([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()])
+  );
+
   const vec = new THREE.Vector3(),
     ang = new THREE.Vector3(),
     rot = new THREE.Vector3(),
@@ -182,9 +206,10 @@ function Band({
   const [dragged, drag] = useState(false);
   const [hovered, hover] = useState(false);
 
-  useRopeJoint(fixed, j1, [[0, 0, 0], [0, 0, 0], 1]);
-  useRopeJoint(j1, j2, [[0, 0, 0], [0, 0, 0], 1]);
-  useRopeJoint(j2, j3, [[0, 0, 0], [0, 0, 0], 1]);
+  const segmentLength = isMobileView ? 0.3 : 1;
+  useRopeJoint(fixed, j1, [[0, 0, 0], [0, 0, 0], segmentLength]);
+  useRopeJoint(j1, j2, [[0, 0, 0], [0, 0, 0], segmentLength]);
+  useRopeJoint(j2, j3, [[0, 0, 0], [0, 0, 0], segmentLength]);
   useSphericalJoint(j3, card, [
     [0, 0, 0],
     [0, 2.13, 0]
@@ -198,6 +223,76 @@ function Band({
   }, [hovered, dragged]);
 
   useFrame((state, delta) => {
+    if (isMobileView && containerSize.width && containerSize.height) {
+      const { width: vpW, height: vpH } = state.viewport;
+      const ndcX = (2 * dragOffset.x) / containerSize.width;
+      const ndcY = -0.04 - (2 * dragOffset.y) / containerSize.height;
+      const threeX = ndcX * (vpW / 2);
+      const threeY = ndcY * (vpH / 2);
+      const cardVpH = (cardSize.height / containerSize.height) * vpH;
+      
+      const anchorX = threeX;
+      const anchorY = threeY - cardVpH / 2;
+      const anchorZ = 0;
+      
+      fixed.current?.setTranslation({ x: anchorX, y: anchorY, z: anchorZ });
+      [j1, j2, j3, card, fixed].forEach(ref => ref.current?.wakeUp());
+
+      // CONTACT FORM STRING CALCULATION
+      // P0: String anchor point shifted lower to avoid overlapping bg text "ENQUIRY"
+      // Slides horizontally to follow the card, creating an elastic diagonal swing!
+      const targetP0 = new THREE.Vector3(threeX * 0.75, vpH * 0.32, 0);
+
+      // P3: Top center slot of the contact form card
+      const targetP3 = new THREE.Vector3(threeX, threeY + cardVpH / 2, 0);
+
+      // Dynamic sag/slack simulation
+      const maxLen = 2.2;
+      const dist = targetP0.distanceTo(targetP3);
+      const slack = Math.max(0, maxLen - dist);
+      const sag = slack * 0.45;
+
+      // Define target control points in between with sag
+      const targetP1 = new THREE.Vector3(
+        targetP0.x + 0.3 * (targetP3.x - targetP0.x),
+        targetP0.y + 0.3 * (targetP3.y - targetP0.y) - sag,
+        0
+      );
+      const targetP2 = new THREE.Vector3(
+        targetP0.x + 0.7 * (targetP3.x - targetP0.x),
+        targetP0.y + 0.7 * (targetP3.y - targetP0.y) - sag,
+        0
+      );
+
+      // Initialize refs if null
+      if (!formP0.current) formP0.current = new THREE.Vector3().copy(targetP0);
+      if (!formP1.current) formP1.current = new THREE.Vector3().copy(targetP1);
+      if (!formP2.current) formP2.current = new THREE.Vector3().copy(targetP2);
+      if (!formP3.current) formP3.current = new THREE.Vector3().copy(targetP3);
+
+      // Lerp points for smooth inertial drag and trailing lag
+      formP0.current.lerp(targetP0, delta * 15);
+      formP1.current.lerp(targetP1, delta * 7);
+      formP2.current.lerp(targetP2, delta * 7);
+      formP3.current.lerp(targetP3, delta * 15);
+
+      // Update the curve points
+      formCurve.points[0].copy(formP0.current);
+      formCurve.points[1].copy(formP1.current);
+      formCurve.points[2].copy(formP2.current);
+      formCurve.points[3].copy(formP3.current);
+
+      if (formBand.current) {
+        formBand.current.geometry.setPoints(formCurve.getPoints(isMobile ? 16 : 32));
+        if (formBand.current.material) {
+          const baseWidth = lanyardWidth * 0.16;
+          const currentDist = formP0.current.distanceTo(formP3.current);
+          const stretchRatio = Math.max(1, currentDist / 1.5);
+          formBand.current.material.lineWidth = baseWidth / Math.sqrt(stretchRatio);
+        }
+      }
+    }
+
     if (dragged) {
       vec.set(state.pointer.x, state.pointer.y, 0.5).unproject(state.camera);
       dir.copy(vec).sub(state.camera.position).normalize();
@@ -219,6 +314,19 @@ function Band({
       curve.points[2].copy(j1.current.lerped);
       curve.points[3].copy(fixed.current.translation());
       band.current.geometry.setPoints(curve.getPoints(isMobile ? 16 : 32));
+      
+      if (band.current && band.current.material) {
+        const baseWidth = isMobileView ? lanyardWidth * 0.18 : lanyardWidth;
+        const pFixed = fixed.current.translation();
+        const pJ3 = j3.current.translation();
+        const currentDist = new THREE.Vector3(pFixed.x, pFixed.y, pFixed.z).distanceTo(
+          new THREE.Vector3(pJ3.x, pJ3.y, pJ3.z)
+        );
+        const normalLen = isMobileView ? 0.9 : 3.0;
+        const stretchRatio = Math.max(1, currentDist / normalLen);
+        band.current.material.lineWidth = baseWidth / Math.sqrt(stretchRatio);
+      }
+
       ang.copy(card.current.angvel());
       rot.copy(card.current.rotation());
       card.current.setAngvel({ x: ang.x, y: ang.y - rot.y * 0.25, z: ang.z });
@@ -228,23 +336,28 @@ function Band({
   curve.curveType = 'chordal';
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
 
-  const groupX = isMobile ? 0 : 2.8;
-  const groupY = 4.0;
+  const groupX = isMobileView ? 0 : (isMobile ? 0 : 2.8);
+  const groupY = isMobileView ? 0 : 4.0;
+
+  const j1Pos = isMobileView ? 0.25 : 0.5;
+  const j2Pos = isMobileView ? 0.5 : 1.0;
+  const j3Pos = isMobileView ? 0.75 : 1.5;
+  const cardPos = isMobileView ? 1.0 : 2.0;
 
   return (
     <>
       <group position={[groupX, groupY, 0]}>
         <RigidBody ref={fixed} {...segmentProps} type="fixed" />
-        <RigidBody position={[0.5, 0, 0]} ref={j1} {...segmentProps}>
+        <RigidBody position={[j1Pos, 0, 0]} ref={j1} {...segmentProps}>
           <BallCollider args={[0.1]} />
         </RigidBody>
-        <RigidBody position={[1, 0, 0]} ref={j2} {...segmentProps}>
+        <RigidBody position={[j2Pos, 0, 0]} ref={j2} {...segmentProps}>
           <BallCollider args={[0.1]} />
         </RigidBody>
-        <RigidBody position={[1.5, 0, 0]} ref={j3} {...segmentProps}>
+        <RigidBody position={[j3Pos, 0, 0]} ref={j3} {...segmentProps}>
           <BallCollider args={[0.1]} />
         </RigidBody>
-        <RigidBody position={[2, 0, 0]} ref={card} {...segmentProps} type={dragged ? 'kinematicPosition' : 'dynamic'}>
+        <RigidBody position={[cardPos, 0, 0]} ref={card} {...segmentProps} type={dragged ? 'kinematicPosition' : 'dynamic'}>
           <CuboidCollider args={[1.14, 1.6, 0.01]} />
           <group
             scale={3.04}
@@ -281,9 +394,22 @@ function Band({
           useMap
           map={texture}
           repeat={[-4, 1]}
-          lineWidth={lanyardWidth}
+          lineWidth={isMobileView ? lanyardWidth * 0.18 : lanyardWidth}
         />
       </mesh>
+      {isMobileView && (
+        <mesh ref={formBand}>
+          <meshLineGeometry />
+          <meshLineMaterial
+            color="#ffffff"
+            opacity={0.45}
+            transparent={true}
+            depthTest={false}
+            resolution={isMobile ? [1000, 2000] : [1000, 1000]}
+            lineWidth={isMobileView ? lanyardWidth * 0.16 : lanyardWidth * 1.3}
+          />
+        </mesh>
+      )}
     </>
   );
 }
